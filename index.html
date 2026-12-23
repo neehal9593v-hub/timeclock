@@ -36,6 +36,10 @@
   .go.out{background:var(--ink);color:#fff}
   .go:disabled{opacity:.5}
   .cancel{min-height:48px;border:1px solid #ddd;border-radius:12px;background:#fff;font-size:16px;cursor:pointer;color:var(--ink)}
+  .field{display:grid;gap:4px;text-align:left;font-size:14px;color:#555}
+  .field input{height:56px;font-size:24px;border:1px solid #ccc;border-radius:12px;padding:0 14px;letter-spacing:6px;-webkit-user-select:text;user-select:text}
+  .links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+  .links button{background:none;border:0;color:#333;text-decoration:underline;font-size:15px;cursor:pointer;min-height:44px}
   .gate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:12px}
   .gate .big{font-size:28px;font-weight:800;line-height:1.2;max-width:480px}
   .gate .how{color:#555;max-width:440px}
@@ -63,6 +67,7 @@
       <div class="msg" id="msg">Enter your PIN</div>
       <div class="dots" id="dots"></div>
       <div class="keys" id="keys"></div>
+      <div class="links"><button id="openSetup">First time? Make your PIN</button><button id="openChange">Change my PIN</button></div>
     </div>
     <div class="panel" id="conf">
       <div class="sub" id="sub"></div>
@@ -70,6 +75,16 @@
       <button class="go" id="go"></button>
       <button class="cancel" id="cancel">Cancel</button>
     </div>
+    <form class="panel" id="pinForm" autocomplete="off">
+      <div class="who" id="pinTitle">Make your PIN</div>
+      <div class="sub" id="pinSub"></div>
+      <label class="field" id="f1"><span id="f1l">Setup code from the owner</span><input id="p1" type="password" inputmode="numeric" maxlength="6"></label>
+      <label class="field">New PIN (4–6 digits)<input id="p2" type="password" inputmode="numeric" maxlength="6"></label>
+      <label class="field">Type the new PIN again<input id="p3" type="password" inputmode="numeric" maxlength="6"></label>
+      <div class="msg" id="pmsg"></div>
+      <button class="go" id="pinSave">Save my PIN</button>
+      <button class="cancel" type="button" id="pinX">Cancel</button>
+    </form>
   </div>
 
   <div class="foot" id="foot"></div>
@@ -130,7 +145,7 @@
   [1,2,3,4,5,6,7,8,9,'Clear',0,'Enter'].forEach(function(k){var b=document.createElement('button');b.textContent=k;if(typeof k==='string')b.className='alt';b.onclick=function(){press(String(k))};$('keys').appendChild(b)});
   function dots(){var h='';for(var i=0;i<Math.max(4,pin.length);i++)h+='<i class="'+(i<pin.length?'f':'')+'"></i>';$('dots').innerHTML=h}
   function say(t,c){var m=$('msg');m.textContent=t;m.className='msg'+(c?' '+c:'')}
-  function show(id){$('conf').className='panel'+(id==='conf'?' on':'');$('entry').style.display=id?'none':'contents'}
+  function show(id){$('conf').className='panel'+(id==='conf'?' on':'');$('pinForm').className='panel'+(id==='pin'?' on':'');$('entry').style.display=id?'none':'contents'}
   function arm(ms){clearTimeout(resetT);resetT=setTimeout(function(){reset()},ms)}
   function reset(keep){clearTimeout(resetT);pin='';cur='';busy=false;info=null;dots();show('');if(!keep)say('Enter your PIN')}
   function errText(e){
@@ -169,6 +184,33 @@
     }).catch(function(e){reset(true);say(errText(e),'bad')});
   };
   $('cancel').onclick=function(){reset()};
+
+  /* ---------- employees make or change their own PIN ---------- */
+  var pinMode='setup';
+  function psay(t,c){var m=$('pmsg');m.textContent=t||'';m.className='msg'+(c?' '+c:'')}
+  function openPin(mode){
+    if(busy)return;pinMode=mode;reset(true);show('pin');psay('');['p1','p2','p3'].forEach(function(id){$(id).value=''});
+    $('pinTitle').textContent=mode==='setup'?'Make your PIN':'Change my PIN';
+    $('pinSub').textContent=mode==='setup'?'Use the 6-digit setup code the owner gave you. Pick a PIN only you know.':'Enter your current PIN, then pick a new one.';
+    $('f1l').textContent=mode==='setup'?'Setup code from the owner':'Current PIN';
+    $('p1').maxLength=6;arm(180000);setTimeout(function(){$('p1').focus()},50);
+  }
+  $('openSetup').onclick=function(){openPin('setup')};
+  $('openChange').onclick=function(){openPin('change')};
+  $('pinX').onclick=function(){reset()};
+  $('pinForm').addEventListener('submit',function(e){
+    e.preventDefault();if(busy)return;
+    var a=$('p1').value.trim(),b=$('p2').value.trim(),c=$('p3').value.trim();
+    if(pinMode==='setup'&&!/^\d{6}$/.test(a)){psay('The setup code is 6 digits.','bad');return}
+    if(pinMode==='change'&&!/^\d{4,6}$/.test(a)){psay('Enter your current PIN.','bad');return}
+    if(!/^\d{4,6}$/.test(b)){psay('Your new PIN must be 4 to 6 digits.','bad');return}
+    if(b!==c){psay("The two new PINs don't match.",'bad');return}
+    busy=true;$('pinSave').disabled=true;psay('Saving…');arm(180000);
+    var req=pinMode==='setup'?{action:'setupPin',code:a,newPin:b,loc:loc()}:{action:'changePin',oldPin:a,newPin:b,loc:loc()};
+    tcCall(req).then(function(r){
+      busy=false;$('pinSave').disabled=false;reset(true);say('PIN saved, '+r.name+'. Use it to clock in.','ok');arm(10000);
+    }).catch(function(err){busy=false;$('pinSave').disabled=false;psay(errText(err),'bad')});
+  });
   dots();
 })();
 </script>

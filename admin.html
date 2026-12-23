@@ -99,7 +99,7 @@
       <p class="note">Clock-ins only work within this distance of the store point. If staff at the store get "not at the store", stand inside the store with this dashboard open and tap <b>Use where I'm standing</b>.</p>
       <h2>Employees</h2>
       <ul class="list" id="empList"></ul>
-      <p class="note">Add people, change PINs or rates, and fix punches in the <a id="sheetLink" target="_blank" rel="noopener">Time Clock sheet</a>.</p>
+      <p class="note">Each person makes their own PIN at the store: give them their 6-digit setup code, then they tap <b>First time? Make your PIN</b> on the clock. Codes work once. <b>Reset PIN</b> clears a forgotten PIN and makes a new code. Add people, change rates, and fix punches in the <a id="sheetLink" target="_blank" rel="noopener">Time Clock sheet</a> (new people: type the name, leave PIN blank, then tap Make setup code here).</p>
     </section>
   </div>
 
@@ -174,13 +174,22 @@
       '<li class="mut hide" id="storeMsg"></li>';
     $('setStore').onclick=setStore;
 
-    $('empList').innerHTML=d.employees.map(function(e){
-      return '<li><span><b>'+esc(e.name)+'</b>'+(e.active?'':' <span class="mut">(inactive)</span>')+'</span><span class="mut">'+(e.rate?money(e.rate)+'/hr':'no rate')+'</span></li>';
+    $('empList').innerHTML=d.employees.map(function(e,i){
+      var status=e.hasPin?'<span class="mut">PIN set</span>':(e.setupCode?'<span>Setup code: <b class="num" style="font-size:18px;letter-spacing:2px">'+esc(e.setupCode)+'</b></span>':'<span class="bad">No PIN yet</span>');
+      return '<li style="align-items:center"><span><b>'+esc(e.name)+'</b>'+(e.active?'':' <span class="mut">(inactive)</span>')+' <span class="mut">· '+(e.rate?money(e.rate)+'/hr':'no rate')+'</span></span>'+status+
+        (e.active?'<button data-i="'+i+'" class="codeBtn" style="min-height:36px;padding:0 10px;font-size:14px">'+(e.hasPin?'Reset PIN':(e.setupCode?'New code':'Make setup code'))+'</button>':'')+'</li>';
     }).join('')||'<li class="mut">No employees yet.</li>';
+    document.querySelectorAll('.codeBtn').forEach(function(b){b.onclick=function(){codeFor(d.employees[+b.dataset.i],b)}});
 
     $('punT').tBodies[0].innerHTML=d.punches.length?d.punches.map(function(p){
       return '<tr><td>'+esc(p.date)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.inTime)+'</td><td>'+(p.outTime?esc(p.outTime):'<span class="bad">Still in</span>')+'</td><td class="num">'+(p.hours==null?'':h2(p.hours))+'</td><td class="mut">'+esc(p.where)+'</td></tr>';
     }).join(''):'<tr><td colspan="6" class="mut">No punches in this period.</td></tr>';
+  }
+
+  function codeFor(e,btn){
+    if(e.hasPin&&btn.dataset.sure!=='1'){btn.dataset.sure='1';btn.textContent='Tap again to reset';setTimeout(function(){btn.dataset.sure='';btn.textContent='Reset PIN'},4000);return}
+    btn.disabled=true;btn.textContent='Making code…';
+    tcCall({action:'setupCode',password:pw(),name:e.name}).then(function(){return load()}).catch(function(err){$('err').textContent=err.message;btn.disabled=false});
   }
 
   function setStore(){
