@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Time Clock — Owner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23b8f5d0' stroke-width='5'/%3E%3Cpath d='M32 20v13l9 5' fill='none' stroke='%23b8f5d0' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  /* Owner dashboard: black and white with one mint field, same look as the store clock. */
+  :root{color-scheme:light dark;--bg:light-dark(#fff,#0c0c0c);--ink:light-dark(#111,#f1f1f1);--mut:light-dark(#666,#a3a3a3);--line:light-dark(#e4e4e4,#262626);--card:light-dark(#f6f6f6,#171717);--mint:#b8f5d0;--mintInk:#0f2b1c;--bad:light-dark(#b42318,#ff8a7a)}
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  a{color:inherit}
+  button,input,select{font:inherit;color:inherit}
+  button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;cursor:pointer;font-weight:600}
+  button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  input,select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2bb673;outline-offset:2px}
+  .wrap{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px)}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mut{color:var(--mut)}.bad{color:var(--bad);font-weight:600}
+  .hide{display:none!important}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+  .login{min-height:100vh;display:grid;place-items:center;padding:20px}
+  .login form{width:min(100%,380px);display:grid;gap:12px}
+  .login h1{margin:0;font-size:30px;line-height:1.1}
+</style>
+<section class="login" id="login">
+  <form id="loginForm">
+    <h1>Time clock owner login</h1>
+    <p class="mut" style="margin:0">Enter the dashboard password from the Settings tab of your Time Clock sheet.</p>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Dashboard password" required>
+    <button class="pri" id="loginBtn">Open dashboard</button>
+    <div class="bad" id="loginErr" role="alert"></div>
+  </form>
+</section>
+
+<style>
+  .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+  .top h1{margin:0;font-size:clamp(26px,3.4vw,40px);line-height:1.08;text-wrap:balance}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:26px}
+  .kpi{background:var(--card);border-radius:14px;padding:14px 16px}
+  .kpi b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+  .kpi span{font-size:13px;color:var(--mut)}
+  .kpi.m{background:var(--mint);color:var(--mintInk)}.kpi.m span{color:var(--mintInk)}
+  .kpi.r b{color:var(--bad)}
+  h2{font-size:20px;margin:28px 0 10px}
+  .cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px}
+  @media(max-width:860px){.cols{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+  th{font-size:13px;color:var(--mut);font-weight:600}
+  tfoot td{font-weight:700}
+  .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:60px}
+  .bar i{display:block;height:100%;background:var(--ink)}
+  .bar i.ot{background:var(--bad)}
+  .list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .list li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card);border-radius:12px;padding:10px 12px}
+  .scroll{overflow-x:auto}
+  .note{font-size:13px;color:var(--mut)}
+  @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<main class="wrap hide" id="dash">
+  <div class="top">
+    <div><div class="mut" id="asOf">Loading…</div><h1 id="headline">Loading hours…</h1></div>
+    <div class="controls">
+      <select id="preset" aria-label="Period">
+        <option value="tw">This week</option><option value="lw">Last week</option><option value="l2">Last 2 weeks</option>
+        <option value="tm">This month</option><option value="lm">Last month</option><option value="cu">Custom</option>
+      </select>
+      <input type="date" id="from" aria-label="From"><input type="date" id="to" aria-label="To">
+      <button id="refresh">Refresh</button>
+      <button id="csv">Download CSV</button>
+      <button id="logout">Log out</button>
+    </div>
+  </div>
+  <div class="bad" id="err" role="alert"></div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="cols">
+    <section>
+      <h2>Hours by employee</h2>
+      <div class="scroll"><table class="stack" id="sumT"><thead><tr><th>Employee</th><th class="num">Shifts</th><th>Hours</th><th class="num">Regular</th><th class="num">Overtime</th><th class="num">Rate</th><th class="num">Est. pay</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+      <p class="note">Overtime is hours over 40 in a Sunday–Saturday week. A period that cuts a week in half only counts the hours inside it. Est. pay is before taxes; overtime at 1.5×.</p>
+    </section>
+    <section>
+      <h2>On the clock now</h2>
+      <ul class="list" id="onList"></ul>
+      <h2>Store location</h2>
+      <ul class="list" id="storeBox"></ul>
+      <p class="note">Clock-ins only work within this distance of the store point. If staff at the store get "not at the store", stand inside the store with this dashboard open and tap <b>Use where I'm standing</b>.</p>
+      <h2>Employees</h2>
+      <ul class="list" id="empList"></ul>
+      <p class="note">Add people, change PINs or rates, and fix punches in the <a id="sheetLink" target="_blank" rel="noopener">Time Clock sheet</a>.</p>
+    </section>
+  </div>
+
+  <h2>Punches</h2>
+  <div class="scroll"><table class="stack" id="punT"><thead><tr><th>Date</th><th>Employee</th><th>In</th><th>Out</th><th class="num">Hours</th><th>Where</th></tr></thead><tbody></tbody></table></div>
+</main>
+
+<script src="config.js"></script>
+<script>
+(function(){
+  var C=window.TIMECLOCK, $=function(id){return document.getElementById(id)}, data=null, timer=0;
+  var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+    var money=function(n){return n===''||n==null?'—':'$'+Number(n).toFixed(2)};
+  var h2=function(n){return Number(n||0).toFixed(2)};
+  $('sheetLink').href=C.sheet;
+
+  function pw(){try{return sessionStorage.getItem('tc_pw')||''}catch(e){return ''}}
+  function setPw(v){try{v?sessionStorage.setItem('tc_pw',v):sessionStorage.removeItem('tc_pw')}catch(e){}}
+
+  /* ---- dates (store time = this device's time) ---- */
+  var ymd=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  function weekStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-x.getDay());return x}
+  function setPreset(){
+    var p=$('preset').value,t=new Date(),a,b;
+    if(p==='tw'){a=weekStart(t);b=new Date(a);b.setDate(a.getDate()+6)}
+    else if(p==='lw'){a=weekStart(t);a.setDate(a.getDate()-7);b=new Date(a);b.setDate(a.getDate()+6)}
+    else if(p==='l2'){a=weekStart(t);a.setDate(a.getDate()-14);b=new Date(a);b.setDate(a.getDate()+13)}
+    else if(p==='tm'){a=new Date(t.getFullYear(),t.getMonth(),1);b=new Date(t.getFullYear(),t.getMonth()+1,0)}
+    else if(p==='lm'){a=new Date(t.getFullYear(),t.getMonth()-1,1);b=new Date(t.getFullYear(),t.getMonth(),0)}
+    else return;
+    $('from').value=ymd(a);$('to').value=ymd(b);
+  }
+
+  /* ---- load ---- */
+  function load(){
+    $('err').textContent='';$('refresh').disabled=true;
+    return tcCall({action:'admin',password:pw(),from:$('from').value,to:$('to').value}).then(function(d){
+      data=d;render();
+    }).catch(function(e){
+      if(/password/i.test(e.message)){setPw('');showLogin(e.message);return}
+      $('err').textContent=e.message;
+    }).then(function(){$('refresh').disabled=false});
+  }
+
+  function render(){
+    var d=data,t=d.total;
+    $('asOf').textContent='As of '+d.asOf+' · '+C.store;
+    $('headline').textContent=t.hours?(h2(t.hours)+' hours worked'+(t.overtime?', '+h2(t.overtime)+' overtime':'')):'No completed shifts in this period';
+    $('kpis').innerHTML=[
+      ['m',h2(t.hours),'Total hours'],
+      [t.overtime?'r':'',h2(t.overtime),'Overtime hours'],
+      ['',money(t.pay),'Est. gross pay'],
+      ['',d.open.length,'On the clock now'],
+      ['',t.shifts,'Completed shifts']
+    ].map(function(k){return '<div class="kpi '+k[0]+'"><b>'+esc(k[1])+'</b><span>'+esc(k[2])+'</span></div>'}).join('');
+
+    var max=Math.max.apply(null,d.summary.map(function(s){return s.hours}).concat([1]));
+    $('sumT').tBodies[0].innerHTML=d.summary.length?d.summary.map(function(s){
+      var reg=s.regular/max*100,ot=s.overtime/max*100;
+      return '<tr><td>'+esc(s.name)+'</td><td class="num">'+s.shifts+'</td><td><div style="display:flex;align-items:center;gap:8px"><span class="num" style="width:3.5em">'+h2(s.hours)+'</span><div class="bar" style="flex:1;display:flex"><i style="width:'+reg+'%"></i><i class="ot" style="width:'+ot+'%"></i></div></div></td><td class="num">'+h2(s.regular)+'</td><td class="num'+(s.overtime?' bad':'')+'">'+h2(s.overtime)+'</td><td class="num">'+money(s.rate||'')+'</td><td class="num">'+money(s.pay)+'</td></tr>';
+    }).join(''):'<tr><td colspan="7" class="mut">No completed shifts in this period.</td></tr>';
+    $('sumT').tFoot.innerHTML=d.summary.length>1?'<tr><td>Total</td><td class="num">'+t.shifts+'</td><td class="num" style="text-align:left">'+h2(t.hours)+'</td><td class="num">'+h2(t.regular)+'</td><td class="num">'+h2(t.overtime)+'</td><td></td><td class="num">'+money(t.pay)+'</td></tr>':'';
+
+    $('onList').innerHTML=d.open.length?d.open.map(function(o){
+      return '<li><span><b>'+esc(o.name)+'</b> since '+esc(o.since)+'</span><span class="num">'+Math.floor(o.mins/60)+'h '+(o.mins%60)+'m</span></li>';
+    }).join(''):'<li class="mut">Nobody is clocked in.</li>';
+
+    var s=d.store;
+    $('storeBox').innerHTML='<li><span>Store point</span><span class="num">'+esc(s.lat.toFixed(5))+', '+esc(s.lng.toFixed(5))+'</span></li>'+
+      '<li><span>Allowed distance</span><span class="num">'+esc(s.radius)+' m</span></li>'+
+      '<li style="justify-content:flex-start;gap:8px"><a href="https://www.google.com/maps?q='+encodeURIComponent(s.lat+','+s.lng)+'" target="_blank" rel="noopener">View on map</a><button id="setStore" style="margin-left:auto">Use where I\'m standing</button></li>'+
+      '<li class="mut hide" id="storeMsg"></li>';
+    $('setStore').onclick=setStore;
+
+    $('empList').innerHTML=d.employees.map(function(e){
+      return '<li><span><b>'+esc(e.name)+'</b>'+(e.active?'':' <span class="mut">(inactive)</span>')+'</span><span class="mut">'+(e.rate?money(e.rate)+'/hr':'no rate')+'</span></li>';
+    }).join('')||'<li class="mut">No employees yet.</li>';
+
+    $('punT').tBodies[0].innerHTML=d.punches.length?d.punches.map(function(p){
+      return '<tr><td>'+esc(p.date)+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.inTime)+'</td><td>'+(p.outTime?esc(p.outTime):'<span class="bad">Still in</span>')+'</td><td class="num">'+(p.hours==null?'':h2(p.hours))+'</td><td class="mut">'+esc(p.where)+'</td></tr>';
+    }).join(''):'<tr><td colspan="6" class="mut">No punches in this period.</td></tr>';
+  }
+
+  function setStore(){
+    var m=$('storeMsg');m.classList.remove('hide');m.textContent='Getting your location…';
+    if(!('geolocation' in navigator)){m.textContent='This browser cannot share location.';return}
+    navigator.geolocation.getCurrentPosition(function(p){
+      m.textContent='Saving…';
+      tcCall({action:'setStore',password:pw(),loc:{lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}})
+        .then(function(){return load()}).then(function(){var x=$('storeMsg');if(x){x.classList.remove('hide');x.textContent='Store point saved.'}})
+        .catch(function(e){m.textContent=e.message});
+    },function(){m.textContent='Location is blocked for this site. Allow it in your browser settings and try again.'},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  }
+
+  /* ---- CSV ---- */
+  $('csv').onclick=function(){
+    if(!data)return;
+    var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'};
+    var lines=[['Date','Employee','Clock in','Clock out','Hours','Where'].map(q).join(',')]
+      .concat(data.punches.slice().reverse().map(function(p){return [p.ymd,p.name,p.inTime,p.outTime||'OPEN',p.hours==null?'':h2(p.hours),p.where].map(q).join(',')}))
+      .concat(['',['Employee','Shifts','Hours','Regular','Overtime','Rate','Est pay'].map(q).join(',')])
+      .concat(data.summary.map(function(s){return [s.name,s.shifts,h2(s.hours),h2(s.regular),h2(s.overtime),s.rate||'',s.pay===''?'':h2(s.pay)].map(q).join(',')}));
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));
+    a.download='hours_'+$('from').value+'_to_'+$('to').value+'.csv';document.body.appendChild(a);a.click();a.remove();
+  };
+
+  /* ---- login / controls ---- */
+  function showLogin(msg){clearInterval(timer);$('dash').classList.add('hide');$('login').classList.remove('hide');$('loginErr').textContent=msg||'';$('pw').value='';$('pw').focus()}
+  function showDash(){$('login').classList.add('hide');$('dash').classList.remove('hide');setPreset();load();clearInterval(timer);timer=setInterval(load,120000)}
+  $('loginForm').addEventListener('submit',function(e){
+    e.preventDefault();$('loginErr').textContent='';$('loginBtn').disabled=true;setPw($('pw').value);
+    setPreset();
+    tcCall({action:'admin',password:pw(),from:$('from').value,to:$('to').value}).then(function(d){data=d;$('login').classList.add('hide');$('dash').classList.remove('hide');render();clearInterval(timer);timer=setInterval(load,120000)})
+      .catch(function(err){setPw('');$('loginErr').textContent=err.message}).then(function(){$('loginBtn').disabled=false});
+  });
+  $('preset').onchange=function(){setPreset();load()};
+  ['from','to'].forEach(function(id){$(id).onchange=function(){$('preset').value='cu';load()}});
+  $('refresh').onclick=load;
+  $('logout').onclick=function(){setPw('');data=null;showLogin('')};
+  new MutationObserver(function(){document.querySelectorAll('.stack td:not([data-l])').forEach(function(c){var i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;var h=c.closest('table').rows[0].cells[i];c.dataset.l=h?h.textContent:''})}).observe(document.body,{childList:true,subtree:true});
+  if(pw())showDash();else showLogin('');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Time Clock">
+<meta name="robots" content="noindex, nofollow">
+<title>Time Clock</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b8f5d0'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%230f2b1c' stroke-width='5'/%3E%3Cpath d='M32 20v13l9 5' fill='none' stroke='%230f2b1c' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  *{box-sizing:border-box}
+  :root{--mint:#b8f5d0;--mintInk:#0f2b1c;--ink:#111;--bad:#b42318;--ok:#11734b}
+  html,body{height:100%}
+  body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#fff;color:var(--ink);display:flex;flex-direction:column;min-height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
+  .face{background:var(--mint);color:var(--mintInk);padding:22px 20px;text-align:center}
+  .day{font-weight:600}
+  .now{font-size:clamp(48px,9vw,84px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+  .store{font-size:14px;opacity:.75}
+  .pad{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+  .msg{min-height:26px;font-weight:600;text-align:center;max-width:420px}
+  .msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+  .dots{display:flex;gap:12px;height:20px}
+  .dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink)}
+  .dots i.f{background:var(--ink)}
+  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(100%,340px)}
+  .keys button{height:74px;font-size:30px;font-weight:600;border:0;border-radius:16px;background:var(--ink);color:#fff;cursor:pointer;touch-action:manipulation}
+  .keys button.alt{background:#eee;color:var(--ink);font-size:17px}
+  .keys button:active{transform:scale(.96)}
+  .panel{display:none;width:min(100%,400px);text-align:center;gap:12px}
+  .panel.on{display:grid}
+  .who{font-size:32px;font-weight:800;line-height:1.15}
+  .sub{color:#555}
+  .go{min-height:84px;font-size:24px;font-weight:700;border:0;border-radius:16px;background:var(--mint);color:var(--mintInk);cursor:pointer;padding:0 16px}
+  .go.out{background:var(--ink);color:#fff}
+  .go:disabled{opacity:.5}
+  .cancel{min-height:48px;border:1px solid #ddd;border-radius:12px;background:#fff;font-size:16px;cursor:pointer;color:var(--ink)}
+  .gate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:12px}
+  .gate .big{font-size:28px;font-weight:800;line-height:1.2;max-width:480px}
+  .gate .how{color:#555;max-width:440px}
+  .pin{width:96px;height:96px}
+  .gate button{min-height:52px;padding:0 24px;border-radius:14px;border:0;background:var(--ink);color:#fff;font-size:17px;font-weight:600;cursor:pointer}
+  .foot{display:flex;justify-content:center;gap:12px;padding:8px 16px;font-size:13px;color:#777;text-align:center}
+  button:focus-visible{outline:3px solid #2bb673;outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.9);opacity:.6}}
+  .pin.wait{animation:pulse 1.4s ease-in-out infinite}
+</style>
+</head>
+<body>
+  <div class="face"><div class="day" id="day"></div><div class="now" id="now">--:--</div><div class="store" id="store"></div></div>
+
+  <div class="gate" id="gate">
+    <svg class="pin wait" id="pinIcon" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="46" fill="#b8f5d0"/><path d="M48 20c-11 0-19 8.5-19 19 0 14 19 35 19 35s19-21 19-35c0-10.5-8-19-19-19z" fill="#0f2b1c"/><circle cx="48" cy="39" r="7" fill="#b8f5d0"/></svg>
+    <div class="big" id="gateBig">Checking that you're at the store…</div>
+    <div class="how" id="gateHow">Allow location when your phone asks.</div>
+    <button id="retry" style="display:none">Try again</button>
+  </div>
+
+  <div class="pad" id="padWrap" style="display:none">
+    <div id="entry" style="display:contents">
+      <div class="msg" id="msg">Enter your PIN</div>
+      <div class="dots" id="dots"></div>
+      <div class="keys" id="keys"></div>
+    </div>
+    <div class="panel" id="conf">
+      <div class="sub" id="sub"></div>
+      <div class="who" id="who"></div>
+      <button class="go" id="go"></button>
+      <button class="cancel" id="cancel">Cancel</button>
+    </div>
+  </div>
+
+  <div class="foot" id="foot"></div>
+
+<script src="config.js"></script>
+<script>
+(function(){
+  var C=window.TIMECLOCK, $=function(id){return document.getElementById(id)};
+  var pin='', cur='', busy=false, resetT=0, info=null, store=null, fix=null, watchId=null;
+
+  $('store').textContent=C.store;
+  function tick(){var n=new Date();$('now').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});$('day').textContent=n.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}
+  tick();setInterval(tick,5000);
+
+  /* ---------- location gate ---------- */
+  function meters(aLat,aLng,bLat,bLng){var R=6371000,r=Math.PI/180,dLat=(bLat-aLat)*r,dLng=(bLng-aLng)*r;var h=Math.pow(Math.sin(dLat/2),2)+Math.cos(aLat*r)*Math.cos(bLat*r)*Math.pow(Math.sin(dLng/2),2);return 2*R*Math.asin(Math.sqrt(h))}
+  function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+  function gate(big,how,retry){
+    $('gate').style.display='flex';$('padWrap').style.display='none';
+    $('gateBig').textContent=big;$('gateHow').textContent=how||'';$('retry').style.display=retry?'':'none';
+    $('pinIcon').classList.toggle('wait',!retry);
+  }
+  function open(){ if($('padWrap').style.display==='none'){ $('gate').style.display='none'; $('padWrap').style.display='flex'; reset(); } }
+  function evaluate(){
+    if(!store||!fix)return;
+    var d=meters(fix.lat,fix.lng,store.lat,store.lng);
+        if(fix.acc>200){ gate('Your location is too rough to check.','Turn on Wi-Fi and Precise Location, step away from thick walls, then try again.',true); return; }
+    if(d>store.radius+Math.min(fix.acc,50)){
+      var mi=d/1609.34;
+      gate("You're not at the store.","You're about "+(mi>=0.2?mi.toFixed(1)+' miles':Math.round(d)+' m')+' away. The clock only opens at '+C.store+'.',true);
+      $('foot').textContent='';return;
+    }
+    $('foot').textContent='At the store · '+Math.round(d)+' m from the store point · GPS ±'+Math.round(fix.acc)+' m';
+    open();
+  }
+  function startWatch(){
+    if(!('geolocation' in navigator)){gate('This browser cannot share location.','Open the clock in Safari or Chrome.',false);return}
+    gate("Checking that you're at the store…",'Allow location when your phone asks.',false);
+    if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+    watchId=navigator.geolocation.watchPosition(function(p){
+      fix={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};evaluate();
+    },function(err){
+      if(err.code===1){
+        gate('Location is turned off for this site.', isIOS()
+          ? 'On iPhone/iPad: Settings → Privacy & Security → Location Services → Safari Websites → "While Using the App", and turn on Precise Location. Then tap Try again.'
+          : 'Tap the lock icon next to the address, allow Location, then tap Try again.', true);
+      } else gate("Couldn't find your location.",'Make sure Location Services are on, then try again.',true);
+    },{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+  }
+  $('retry').onclick=startWatch;
+  tcCall({action:'store'}).then(function(s){store=s;evaluate()}).catch(function(e){gate("Can't reach the time clock.",'Check the internet connection, then try again.',true)});
+  startWatch();
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) startWatch(); });
+
+  function loc(){ return fix?{lat:fix.lat,lng:fix.lng,acc:fix.acc}:null; }
+
+  /* ---------- keypad ---------- */
+  [1,2,3,4,5,6,7,8,9,'Clear',0,'Enter'].forEach(function(k){var b=document.createElement('button');b.textContent=k;if(typeof k==='string')b.className='alt';b.onclick=function(){press(String(k))};$('keys').appendChild(b)});
+  function dots(){var h='';for(var i=0;i<Math.max(4,pin.length);i++)h+='<i class="'+(i<pin.length?'f':'')+'"></i>';$('dots').innerHTML=h}
+  function say(t,c){var m=$('msg');m.textContent=t;m.className='msg'+(c?' '+c:'')}
+  function show(id){$('conf').className='panel'+(id==='conf'?' on':'');$('entry').style.display=id?'none':'contents'}
+  function arm(ms){clearTimeout(resetT);resetT=setTimeout(function(){reset()},ms)}
+  function reset(keep){clearTimeout(resetT);pin='';cur='';busy=false;info=null;dots();show('');if(!keep)say('Enter your PIN')}
+  function errText(e){
+    var m=(e&&e.message)||'Something went wrong. Try again.';
+    if(m.indexOf('NOT_AT_STORE')>-1){evaluate();return "You're not at the store."}
+    if(m.indexOf('WEAK_LOCATION')>-1)return 'Location is too rough. Turn on Wi-Fi and try again.';
+    if(m.indexOf('NO_LOCATION')>-1)return 'Location is needed. Allow location and try again.';
+    if(m.indexOf('Failed to fetch')>-1||m.indexOf('Load failed')>-1)return 'No internet connection. Try again.';
+    return m;
+  }
+  function press(k){
+    if(busy)return;
+    if(k==='Clear'){pin='';say('Enter your PIN');dots();return}
+    if(k==='Enter'){submit();return}
+    if(pin.length<6){pin+=k;dots()}
+  }
+  document.addEventListener('keydown',function(e){
+    if($('padWrap').style.display==='none'||$('entry').style.display==='none')return;
+    if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Enter')press('Enter');else if(e.key==='Backspace'){pin=pin.slice(0,-1);dots()}
+  });
+  function submit(){
+    if(pin.length<4){say('PINs are 4 to 6 digits','bad');return}
+    busy=true;cur=pin;say('Checking…');
+    tcCall({action:'lookup',pin:cur,loc:loc()}).then(function(r){
+      busy=false;pin='';dots();info=r;
+      show('conf');$('who').textContent=r.name;
+      $('sub').textContent=r.clockedIn?('Clocked in since '+r.since+' ('+Math.floor(r.mins/60)+'h '+(r.mins%60)+'m)'):'Not clocked in';
+      var g=$('go');g.textContent=r.clockedIn?'Clock out':'Clock in';g.className='go'+(r.clockedIn?' out':'');g.disabled=false;
+      arm(20000);
+    }).catch(function(e){busy=false;pin='';dots();say(errText(e),'bad')});
+  }
+  $('go').onclick=function(){
+    if(busy||!info)return;busy=true;var g=$('go');g.disabled=true;g.textContent='Saving…';
+    tcCall({action:'punch',pin:cur,loc:loc()}).then(function(r){
+      reset(true);say(r.action==='in'?(r.name+' clocked in at '+r.time):(r.name+' clocked out at '+r.time+' · '+r.hours+' hrs'),'ok');arm(8000);
+    }).catch(function(e){reset(true);say(errText(e),'bad')});
+  };
+  $('cancel').onclick=function(){reset()};
+  dots();
+})();
+</script>
+</body>
+</html>
