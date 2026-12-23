@@ -109,7 +109,7 @@
   }
   function open(){ if($('padWrap').style.display==='none'){ $('gate').style.display='none'; $('padWrap').style.display='flex'; reset(); } }
   function evaluate(){
-    if(!store||!fix)return;
+    if(anywhere||!store||!fix)return;
     var d=meters(fix.lat,fix.lng,store.lat,store.lng);
         if(fix.acc>200){ gate('Your location is too rough to check.','Turn on Wi-Fi and Precise Location, step away from thick walls, then try again.',true); return; }
     if(d>store.radius+Math.min(fix.acc,50)){
@@ -136,8 +136,10 @@
   }
   $('retry').onclick=startWatch;
   tcCall({action:'store'}).then(function(s){store=s;evaluate()}).catch(function(e){gate("Can't reach the time clock.",'Check the internet connection, then try again.',true)});
-  startWatch();
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden) startWatch(); });
+  /* ?anywhere: show the keypad without GPS. The server still blocks everyone except accounts ticked "Skip location". */
+  var anywhere=/[?&]anywhere\b/.test(location.search);
+  if(anywhere){ open(); $('foot').textContent='Test link · location not checked here · only works for accounts set to skip location'; }
+  else { startWatch(); document.addEventListener('visibilitychange',function(){ if(!document.hidden) startWatch(); }); }
 
   function loc(){ return fix?{lat:fix.lat,lng:fix.lng,acc:fix.acc}:null; }
 
@@ -150,7 +152,7 @@
   function reset(keep){clearTimeout(resetT);pin='';cur='';busy=false;info=null;dots();show('');if(!keep)say('Enter your PIN')}
   function errText(e){
     var m=(e&&e.message)||'Something went wrong. Try again.';
-    if(m.indexOf('NOT_AT_STORE')>-1){evaluate();return "You're not at the store."}
+    if(m.indexOf('NOT_AT_STORE')>-1){if(!anywhere)evaluate();return "You're not at the store."}
     if(m.indexOf('WEAK_LOCATION')>-1)return 'Location is too rough. Turn on Wi-Fi and try again.';
     if(m.indexOf('NO_LOCATION')>-1)return 'Location is needed. Allow location and try again.';
     if(m.indexOf('Failed to fetch')>-1||m.indexOf('Load failed')>-1)return 'No internet connection. Try again.';
